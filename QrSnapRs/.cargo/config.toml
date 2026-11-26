@@ -1,0 +1,4 @@
+# 静态链接 VC 运行时（等价于 MSVC 的 /MT），
+# 使单个 exe 在未安装 VC Redist 的机器/沙箱上也能直接运行
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

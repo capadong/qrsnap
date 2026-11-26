@@ -1,0 +1,103 @@
+// QrSnapRs E2E（绕过全局热键）：C 键触发 -> 拖拽框选 -> 双击识别 -> 截图
+using System;
+using System.Drawing;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+using SkiaSharp;
+
+const string AppPath = @"C:/Users/capad/WorkBuddy/2026-11-01-16-13-12/QrSnapRs/target/release/QrSnap.exe";
+const uint LEFT_DOWN = 0x0002, LEFT_UP = 0x0004;
+const byte VK_C = 0x43;
+
+[DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] static extern void mouse_event(uint f, int dx, int dy, uint d, IntPtr e);
+[DllImport("user32.dll")] static extern void keybd_event(byte k, byte s, uint f, IntPtr e);
+[DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+
+SetProcessDPIAware();
+
+void Shot(string path)
+{
+    for (int i = 0; i < 8; i++)
+    {
+        try
+        {
+            var b = Screen.PrimaryScreen!.Bounds;
+            using var bmp = new Bitmap(b.Width, b.Height);
+            using var g = Graphics.FromImage(bmp);
+            g.CopyFromScreen(0, 0, 0, 0, bmp.Size);
+            bmp.Save(path);
+            return;
+        }
+        catch { Thread.Sleep(400); }
+    }
+    Console.WriteLine("WARN: screenshot failed after retries: " + path);
+}
+
+void Activate(string title)
+{
+    var t = Type.GetTypeFromProgID("WScript.Shell");
+    var shell = Activator.CreateInstance(t)!;
+    try { t!.InvokeMember("AppActivate", System.Reflection.BindingFlags.InvokeMethod, null, shell, new object[] { title }); } catch { }
+}
+
+using var qr = new ZXing.SkiaSharp.BarcodeWriter
+{
+    Format = ZXing.BarcodeFormat.QR_CODE,
+    Options = new ZXing.QrCode.QrCodeEncodingOptions { Width = 320, Height = 320, Margin = 2 }
+}.Write("https://qrsnap.test/rust-e2e");
+
+var pngBytes = qr.Encode(SKEncodedImageFormat.Png, 100).ToArray();
+var qrImage = System.Drawing.Image.FromStream(new MemoryStream(pngBytes));
+var screen = Screen.PrimaryScreen!.Bounds;
+
+Form? qrForm = null;
+var ui = new Thread(() =>
+{
+    qrForm = new Form
+    {
+        FormBorderStyle = FormBorderStyle.None, WindowState = FormWindowState.Maximized,
+        TopMost = true, StartPosition = FormStartPosition.Manual,
+        Bounds = screen, BackColor = Color.White
+    };
+    qrForm.Controls.Add(new PictureBox
+    {
+        Image = qrImage, Size = new Size(320, 320),
+        Location = new Point((screen.Width - 320) / 2, (screen.Height - 320) / 2)
+    });
+    Application.Run(qrForm);
+});
+ui.SetApartmentState(ApartmentState.STA); ui.IsBackground = true; ui.Start();
+Thread.Sleep(900);
+
+var app = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(AppPath) { UseShellExecute = true });
+Thread.Sleep(2500);
+
+// 聚焦主窗口，按 C 触发截屏（调试通道，代替全局热键）
+Activate("QrSnap");
+Thread.Sleep(600);
+keybd_event(VK_C, 0, 0, IntPtr.Zero); Thread.Sleep(50);
+keybd_event(VK_C, 0, 2, IntPtr.Zero);
+Thread.Sleep(1800);
+
+int cx1 = screen.Width / 2 - 190, cy1 = screen.Height / 2 - 190;
+int cx2 = screen.Width / 2 + 190, cy2 = screen.Height / 2 + 190;
+
+SetCursorPos(cx1, cy1); Thread.Sleep(150);
+mouse_event(LEFT_DOWN, 0, 0, 0, 0); Thread.Sleep(150);
+for (int i = 1; i <= 10; i++) { SetCursorPos(cx1 + (cx2 - cx1) * i / 10, cy1 + (cy2 - cy1) * i / 10); Thread.Sleep(60); }
+mouse_event(LEFT_UP, 0, 0, 0, 0);
+Thread.Sleep(800);
+Shot(@"C:/Users/capad/WorkBuddy/2026-11-01-16-13-12/screenshots/rs-overlay.png");
+
+// 双击选区中心 -> 识别
+SetCursorPos((cx1 + cx2) / 2, (cy1 + cy2) / 2); Thread.Sleep(300);
+mouse_event(LEFT_DOWN, 0, 0, 0, 0); Thread.Sleep(60); mouse_event(LEFT_UP, 0, 0, 0, 0);
+Thread.Sleep(120);
+mouse_event(LEFT_DOWN, 0, 0, 0, 0); Thread.Sleep(60); mouse_event(LEFT_UP, 0, 0, 0, 0);
+Thread.Sleep(2500);
+Shot(@"C:/Users/capad/WorkBuddy/2026-11-01-16-13-12/screenshots/rs-e2e.png");
+
+try { app.Kill(); } catch { }
+try { qrForm?.Close(); } catch { }
+Environment.Exit(0);

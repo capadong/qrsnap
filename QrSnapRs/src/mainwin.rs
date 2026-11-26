@@ -1,0 +1,103 @@
+//! 主窗口：介绍卡片（可拖拽、圆形关闭按钮）
+use tiny_skia::{Color, Pixmap};
+use winit::dpi::LogicalSize;
+use winit::event_loop::ActiveEventLoop;
+use winit::window::{Icon, Window};
+use crate::ui::{self, Fonts};
+
+pub struct MainWin {
+    pub window: Window,
+    pub cursor: (i32, i32),
+}
+
+impl MainWin {
+    pub fn new(el: &ActiveEventLoop, icon: Option<Icon>) -> Result<Self, String> {
+        let attrs = Window::default_attributes()
+            .with_title("QrSnap")
+            .with_decorations(false)
+            .with_transparent(true)
+            .with_resizable(false)
+            .with_inner_size(LogicalSize::new(400.0f64, 220.0f64))
+            .with_window_icon(icon);
+        let window = el.create_window(attrs).map_err(|e| e.to_string())?;
+        window.focus_window();
+        Ok(MainWin { window, cursor: (0, 0) })
+    }
+
+    fn close_circle(&self) -> (f32, f32, f32) {
+        let s = self.window.scale_factor() as f32;
+        (374.0 * s, 26.0 * s, 9.0 * s)
+    }
+
+    pub fn close_hover(&self) -> bool {
+        let (cx, cy, r) = self.close_circle();
+        let dx = self.cursor.0 as f32 - cx;
+        let dy = self.cursor.1 as f32 - cy;
+        (dx * dx + dy * dy) <= r * r
+    }
+
+    pub fn render(&self, fonts: &Fonts) -> Pixmap {
+        let s = self.window.scale_factor() as f32;
+        render_main(fonts, self.close_hover(), s, (400.0 * s) as u32, (220.0 * s) as u32)
+    }
+}
+
+/// 纯绘制函数（不依赖真实窗口，可离屏自检）
+pub fn render_main(fonts: &Fonts, close_hover: bool, s: f32, w: u32, h: u32) -> Pixmap {
+    let mut pm = Pixmap::new(w, h).unwrap();
+
+    // 阴影 + 卡片 + 描边（浅灰边框保证白色背景下可辨窗口边缘）
+    ui::fill_round(&mut pm, 10.0 * s, 12.0 * s, 384.0 * s, 204.0 * s, 14.0 * s,
+        Color::from_rgba8(0, 0, 0, 36));
+    ui::fill_round(&mut pm, 8.0 * s, 8.0 * s, 384.0 * s, 204.0 * s, 14.0 * s,
+        Color::from_rgba8(255, 255, 255, 255));
+    ui::stroke_round(&mut pm, 8.0 * s, 8.0 * s, 384.0 * s, 204.0 * s, 14.0 * s, 1.0,
+        Color::from_rgba8(214, 219, 226, 255));
+
+        // 图标块：青蓝底 + 白色二维码图案
+        let tile = Color::from_rgba8(34, 178, 214, 255);
+        ui::fill_round(&mut pm, 22.0 * s, 24.0 * s, 44.0 * s, 44.0 * s, 10.0 * s, tile);
+        let module = |pm: &mut Pixmap, x: f32, y: f32, w: f32, h: f32| {
+            ui::fill_round(pm, (22.0 + x) * s, (24.0 + y) * s, w * s, h * s, 1.5 * s, Color::WHITE);
+        };
+        // 三个定位角 + 几个数据点
+        module(&mut pm, 6.0, 6.0, 10.0, 10.0);
+        module(&mut pm, 9.0, 9.0, 4.0, 4.0);
+        module(&mut pm, 28.0, 6.0, 10.0, 10.0);
+        module(&mut pm, 31.0, 9.0, 4.0, 4.0);
+        module(&mut pm, 6.0, 28.0, 10.0, 10.0);
+        module(&mut pm, 9.0, 31.0, 4.0, 4.0);
+        module(&mut pm, 20.0, 6.0, 5.0, 5.0);
+        module(&mut pm, 20.0, 20.0, 5.0, 5.0);
+        module(&mut pm, 28.0, 20.0, 5.0, 5.0);
+        module(&mut pm, 20.0, 28.0, 5.0, 5.0);
+        module(&mut pm, 28.0, 28.0, 5.0, 10.0);
+        module(&mut pm, 6.0, 20.0, 10.0, 4.0);
+
+        // 标题与副标题
+        let dark = Color::from_rgba8(31, 41, 55, 255);
+        let gray = Color::from_rgba8(107, 114, 128, 255);
+        fonts.draw(&mut pm, "QrSnap", 78.0 * s, 24.0 * s, 17.0 * s, dark);
+        fonts.draw(&mut pm, "二维码截屏识别工具", 78.0 * s, 50.0 * s, 11.5 * s, gray);
+
+        let body = Color::from_rgba8(55, 65, 81, 255);
+        fonts.draw(&mut pm, "按 Alt+Q 启动截屏，拖拽框选二维码区域", 22.0 * s, 86.0 * s, 12.5 * s, body);
+        fonts.draw(&mut pm, "自动识别网址 / Wi-Fi / 联系人 / 文本", 22.0 * s, 108.0 * s, 12.5 * s, body);
+        fonts.draw(&mut pm, "识别结果支持一键打开与复制", 22.0 * s, 130.0 * s, 12.5 * s, body);
+        fonts.draw(&mut pm, "关闭窗口后驻留系统托盘 · 托盘右键可退出", 22.0 * s, 168.0 * s, 10.5 * s, gray);
+
+        // 圆形关闭按钮
+        let (cx, cy, r) = (374.0 * s, 26.0 * s, 9.0 * s);
+        if close_hover {
+            ui::fill_circle(&mut pm, cx, cy, r, Color::from_rgba8(229, 72, 77, 255));
+        } else {
+            ui::fill_circle(&mut pm, cx, cy, r, Color::from_rgba8(240, 241, 243, 255));
+            ui::stroke_line(&mut pm, cx - r, cy, cx + r, cy, 1.0, Color::from_rgba8(220, 223, 228, 255));
+        }
+        let xc = Color::from_rgba8(120, 126, 138, 255);
+        let (xr, xw) = (r * 0.45, 1.8 * s);
+        ui::stroke_line(&mut pm, cx - xr, cy - xr, cx + xr, cy + xr, xw, xc);
+        ui::stroke_line(&mut pm, cx - xr, cy + xr, cx + xr, cy - xr, xw, xc);
+
+        pm
+}

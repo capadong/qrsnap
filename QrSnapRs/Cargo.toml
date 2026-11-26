@@ -1,0 +1,36 @@
+[package]
+name = "QrSnapRs"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "QrSnap"
+path = "src/main.rs"
+
+[[bin]]
+name = "uitest"
+path = "src/bin/uitest.rs"
+
+[lib]
+name = "qrsnap_rs"
+path = "src/lib.rs"
+
+[dependencies]
+arboard = "3.7.0"
+fontdue = "0.9.5"
+global-hotkey = "0.10.0"
+image = { version = "0.25.10", default-features = false, features = ["ico", "png"] }
+open = "5.4.5"
+rqrr = "0.11.0"
+softbuffer = "0.4.8"
+tiny-skia = "0.12.0"
+tray-icon = "0.26.1"
+winit = "0.30.13"
+xcap = "0.9.10"
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+strip = true
+codegen-units = 1
+panic = "abort"

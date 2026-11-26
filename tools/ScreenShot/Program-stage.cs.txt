@@ -1,0 +1,24 @@
+using System;
+using System.Drawing;
+using System.Windows.Forms;
+
+const string AppPath = @"C:/Users/capad/WorkBuddy/2026-11-01-16-13-12/QrSnapRs/target/release/QrSnap.exe";
+SetProcessDPIAware();
+var screen = Screen.PrimaryScreen!.Bounds;
+bool launch = !args.Contains("--noapp");
+System.Diagnostics.Process? p = null;
+if (launch) p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(AppPath) { UseShellExecute = true });
+for (int i = 1; i <= 6; i++)
+{
+    Thread.Sleep(2000);
+    try
+    {
+        using var bmp = new Bitmap(screen.Width, screen.Height);
+        using var g = Graphics.FromImage(bmp);
+        g.CopyFromScreen(0, 0, 0, 0, bmp.Size);
+        bmp.Save($@"C:/Users/capad/WorkBuddy/2026-11-01-16-13-12/screenshots/rs-t{i}.png");
+        Console.WriteLine($"t{i} ({i*2}s): OK");
+    }
+    catch (Exception ex) { Console.WriteLine($"t{i} ({i*2}s): FAIL {ex.Message}"); }
+}
+if (p != null) try { p.Kill(); } catch { }
