@@ -1,0 +1,75 @@
+name: build-macos
+
+on:
+  workflow_dispatch:      # 支持在 GitHub 页面手动触发
+  push:
+    branches: [main, master, feature/rust-winit-crate]
+    paths:
+      - "QrSnapRs/**"
+      - ".github/workflows/build-macos.yml"
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: QrSnapRs
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: QrSnapRs
+
+      - name: Build (Apple Silicon)
+        run: cargo build --release --bin QrSnap --target aarch64-apple-darwin
+
+      - name: Build (Intel)
+        run: cargo build --release --bin QrSnap --target x86_64-apple-darwin
+
+      - name: Merge universal binary
+        run: |
+          lipo -create -output QrSnap-universal \
+            target/aarch64-apple-darwin/release/QrSnap \
+            target/x86_64-apple-darwin/release/QrSnap
+          file QrSnap-universal
+
+      - name: Package QrSnap.app
+        run: |
+          mkdir -p QrSnap.app/Contents/MacOS QrSnap.app/Contents/Resources
+          cp QrSnap-universal QrSnap.app/Contents/MacOS/QrSnap
+          chmod +x QrSnap.app/Contents/MacOS/QrSnap
+          cat > QrSnap.app/Contents/Info.plist <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>QrSnap</string>
+            <key>CFBundleDisplayName</key><string>QrSnap</string>
+            <key>CFBundleIdentifier</key><string>com.qrsnap.app</string>
+            <key>CFBundleExecutable</key><string>QrSnap</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>0.1.0</string>
+            <key>CFBundleVersion</key><string>1</string>
+            <key>LSMinimumSystemVersion</key><string>10.13</string>
+            <key>NSHighResolutionCapable</key><true/>
+            <key>NSHumanReadableCopyright</key><string>Copyright © 2026</string>
+          </dict>
+          </plist>
+          PLIST
+          zip -qry QrSnap-macos-universal.zip QrSnap.app
+          cp QrSnap-universal QrSnap-macos-universal.bin
+          ls -la QrSnap-macos-universal.zip QrSnap-macos-universal.bin
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: QrSnap-macos
+          path: |
+            QrSnapRs/QrSnap-macos-universal.zip
+            QrSnapRs/QrSnap-macos-universal.bin
+          if-no-files-found: error

@@ -39,12 +39,26 @@ pub struct Fonts {
 
 impl Fonts {
     pub fn load() -> Fonts {
-        let candidates: [(&str, u32); 3] = [
-            ("C:\\Windows\\Fonts\\msyh.ttc", 0),
-            ("C:\\Windows\\Fonts\\simhei.ttf", 0),
-            ("C:\\Windows\\Fonts\\segoeui.ttf", 0),
-        ];
-        for (path, idx) in candidates {
+        let candidates: &[(&str, u32)] = if cfg!(target_os = "macos") {
+            // macOS：苹方（含多字重）→ 华文黑体 → Arial Unicode
+            &[
+                ("/System/Library/Fonts/PingFang.ttc", 0),
+                ("/System/Library/Fonts/STHeiti Light.ttc", 0),
+                ("/System/Library/Fonts/Supplemental/Arial Unicode.ttf", 0),
+            ]
+        } else if cfg!(target_os = "linux") {
+            &[
+                ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 0),
+                ("/usr/share/fonts/truetype/wqy/wqy-microhei.ttc", 0),
+            ]
+        } else {
+            &[
+                ("C:\\Windows\\Fonts\\msyh.ttc", 0),
+                ("C:\\Windows\\Fonts\\simhei.ttf", 0),
+                ("C:\\Windows\\Fonts\\segoeui.ttf", 0),
+            ]
+        };
+        for &(path, idx) in candidates {
             if let Ok(bytes) = std::fs::read(path) {
                 if let Ok(f) = Font::from_bytes(
                     bytes,
@@ -58,7 +72,7 @@ impl Fonts {
                 }
             }
         }
-        panic!("未找到系统中文字体 (msyh.ttc / simhei.ttf / segoeui.ttf)");
+        panic!("未找到系统中文字体 (PingFang.ttc / msyh.ttc / NotoSansCJK)");
     }
 
     pub fn width(&self, text: &str, px: f32) -> f32 {
