@@ -20,6 +20,15 @@ impl MainWin {
             .with_inner_size(LogicalSize::new(400.0f64, 220.0f64))
             .with_window_icon(icon);
         let window = el.create_window(attrs).map_err(|e| e.to_string())?;
+        // 启动时在主显示器居中（物理像素计算，兼容多屏与缩放）
+        if let Some(mon) = window.current_monitor().or_else(|| el.primary_monitor()) {
+            let ms = mon.size();
+            let mp = mon.position();
+            let ws = window.outer_size();
+            let x = mp.x + (ms.width as i32 - ws.width as i32) / 2;
+            let y = mp.y + (ms.height as i32 - ws.height as i32) / 2;
+            window.set_outer_position(winit::dpi::PhysicalPosition::new(x, y));
+        }
         window.focus_window();
         Ok(MainWin { window, cursor: (0, 0) })
     }

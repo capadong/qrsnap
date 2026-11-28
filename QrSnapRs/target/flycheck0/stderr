@@ -9,69 +9,69 @@
     Checking windows_x86_64_msvc v0.52.6
     Checking crossbeam-utils v0.8.23
     Checking libm v0.2.16
-    Checking log v0.4.35
     Checking foldhash v0.2.0
-    Checking dpi v0.1.2
+    Checking pin-project-lite v0.2.18
     Checking num-traits v0.2.19
     Checking thiserror v2.0.21
-    Checking windows-result v0.4.1
-    Checking crc32fast v1.5.6
-    Checking windows-strings v0.5.1
+    Checking dpi v0.1.2
     Checking windows-targets v0.52.6
+    Checking windows-strings v0.5.1
+    Checking crc32fast v1.5.6
+    Checking windows-result v0.4.1
     Checking windows-sys v0.61.2
     Checking windows-threading v0.2.1
-    Checking keyboard-types v0.8.3
-    Checking pin-project-lite v0.2.18
+    Checking log v0.4.35
     Checking tracing-core v0.1.36
     Checking miniz_oxide v0.9.1
     Checking miniz_oxide v0.8.9
     Checking fdeflate v0.3.7
+    Checking keyboard-types v0.8.3
     Checking hashbrown v0.17.2
-    Checking arrayref v0.3.9
-    Checking g2poly v1.2.2
-    Checking allocator-api2 v0.2.21
+    Checking foldhash v0.1.5
+    Checking once_cell v1.21.4
     Checking equivalent v1.0.3
     Checking windows-core v0.62.2
-    Checking foldhash v0.1.5
-    Checking raw-window-handle v0.6.2
-    Checking strict-num v0.1.1
+    Checking g2poly v1.2.2
     Checking crossbeam-channel v0.5.17
     Checking error-code v3.4.0
-    Checking once_cell v1.21.4
-    Checking tracing v0.1.44
+    Checking arrayref v0.3.9
+    Checking allocator-api2 v0.2.21
+    Checking raw-window-handle v0.6.2
+    Checking strict-num v0.1.1
     Checking g2p v1.2.2
-    Checking flate2 v1.1.11
-    Checking windows-sys v0.52.0
-    Checking tiny-skia-path v0.12.0
-    Checking clipboard-win v5.4.3
     Checking windows-sys v0.59.0
+    Checking flate2 v1.1.11
+    Checking clipboard-win v5.4.3
+    Checking windows-sys v0.52.0
+    Checking tracing v0.1.44
+    Checking tiny-skia-path v0.12.0
     Checking arrayvec v0.7.8
-    Checking unicode-segmentation v1.13.3
-    Checking hashbrown v0.15.5
-    Checking cursor-icon v1.2.0
-    Checking widestring v1.2.1
-    Checking windows-collections v0.3.2
-    Checking windows-numerics v0.3.1
-    Checking windows-future v0.3.2
-    Checking core_maths v0.1.1
-    Checking lru v0.18.5
-    Checking smol_str v0.2.2
     Checking scopeguard v1.2.0
-    Checking ttf-parser v0.25.1
+    Checking cursor-icon v1.2.0
+    Checking smol_str v0.2.2
+    Checking hashbrown v0.15.5
+    Checking widestring v1.2.1
+    Checking unicode-segmentation v1.13.3
     Checking open v5.4.5
+    Checking windows-collections v0.3.2
+    Checking windows-future v0.3.2
+    Checking windows-numerics v0.3.1
+    Checking lru v0.18.5
+    Checking core_maths v0.1.1
     Checking png v0.18.1
+    Checking ttf-parser v0.25.1
     Checking windows v0.62.2
     Checking tiny-skia v0.12.0
     Checking moxcms v0.8.1
-    Checking fontdue v0.9.5
     Checking global-hotkey v0.10.0
+    Checking fontdue v0.9.5
     Checking muda v0.21.2
     Checking softbuffer v0.4.8
     Checking winit v0.30.13
     Checking tray-icon v0.26.1
     Checking image v0.25.10
-    Checking rqrr v0.11.0
     Checking arboard v3.7.0
+    Checking rqrr v0.11.0
     Checking xcap v0.9.10
     Checking QrSnapRs v0.1.0 (C:\Users\capad\WorkBuddy\2026-11-01-16-13-12\QrSnapRs)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 23.03s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 21.41s

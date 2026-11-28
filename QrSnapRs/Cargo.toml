@@ -11,6 +11,11 @@ path = "src/main.rs"
 name = "uitest"
 path = "src/bin/uitest.rs"
 
+# 诊断工具：读取指定窗口的屏幕坐标（验证居中）
+[[bin]]
+name = "winpos"
+path = "src/bin/winpos.rs"
+
 [lib]
 name = "qrsnap_rs"
 path = "src/lib.rs"
@@ -27,6 +32,8 @@ tiny-skia = "0.12.0"
 tray-icon = "0.26.1"
 winit = "0.30.13"
 xcap = "0.9.10"
+# 仅 winpos 诊断 bin 使用
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi"] }
 
 [profile.release]
 opt-level = "s"
