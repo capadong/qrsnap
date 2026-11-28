@@ -38,11 +38,27 @@ jobs:
             target/x86_64-apple-darwin/release/QrSnap
           file QrSnap-universal
 
+      - name: Generate app icon (icns)
+        run: |
+          mkdir -p qrsnap.iconset
+          for spec in "16 icon_16x16.png" "32 icon_32x32.png" "128 icon_128x128.png" "256 icon_256x256.png" "512 icon_512x512.png"; do
+            set -- $spec
+            sips -z $1 $1 assets/qrsnap.png --out qrsnap.iconset/$2 >/dev/null
+          done
+          sips -z 32 32   assets/qrsnap.png --out qrsnap.iconset/icon_16x16@2x.png   >/dev/null
+          sips -z 64 64   assets/qrsnap.png --out qrsnap.iconset/icon_32x32@2x.png   >/dev/null
+          sips -z 256 256 assets/qrsnap.png --out qrsnap.iconset/icon_128x128@2x.png >/dev/null
+          sips -z 512 512 assets/qrsnap.png --out qrsnap.iconset/icon_256x256@2x.png >/dev/null
+          sips -z 1024 1024 assets/qrsnap.png --out qrsnap.iconset/icon_512x512@2x.png >/dev/null
+          iconutil -c icns qrsnap.iconset -o QrSnap.icns
+          file QrSnap.icns
+
       - name: Package QrSnap.app
         run: |
           mkdir -p QrSnap.app/Contents/MacOS QrSnap.app/Contents/Resources
           cp QrSnap-universal QrSnap.app/Contents/MacOS/QrSnap
           chmod +x QrSnap.app/Contents/MacOS/QrSnap
+          cp QrSnap.icns QrSnap.app/Contents/Resources/qrsnap.icns
           cat > QrSnap.app/Contents/Info.plist <<'PLIST'
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -52,6 +68,7 @@ jobs:
             <key>CFBundleDisplayName</key><string>QrSnap</string>
             <key>CFBundleIdentifier</key><string>com.qrsnap.app</string>
             <key>CFBundleExecutable</key><string>QrSnap</string>
+            <key>CFBundleIconFile</key><string>qrsnap</string>
             <key>CFBundlePackageType</key><string>APPL</string>
             <key>CFBundleShortVersionString</key><string>0.1.0</string>
             <key>CFBundleVersion</key><string>1</string>
@@ -63,13 +80,21 @@ jobs:
           PLIST
           zip -qry QrSnap-macos-universal.zip QrSnap.app
           cp QrSnap-universal QrSnap-macos-universal.bin
-          ls -la QrSnap-macos-universal.zip QrSnap-macos-universal.bin
+
+      - name: Build DMG
+        run: |
+          mkdir -p dmgroot
+          cp -R QrSnap.app dmgroot/
+          ln -sf /Applications dmgroot/Applications
+          hdiutil create -volname QrSnap -srcfolder dmgroot -ov -format UDZO QrSnap-macos.dmg
+          ls -la QrSnap-macos.dmg QrSnap-macos-universal.zip
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
           name: QrSnap-macos
           path: |
+            QrSnapRs/QrSnap-macos.dmg
             QrSnapRs/QrSnap-macos-universal.zip
             QrSnapRs/QrSnap-macos-universal.bin
           if-no-files-found: error
