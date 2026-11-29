@@ -1,6 +1,6 @@
 [package]
 name = "QrSnapRs"
-version = "0.1.0"
+version = "0.3.0"
 edition = "2024"
 
 [[bin]]
@@ -34,6 +34,10 @@ winit = "0.30.13"
 xcap = "0.9.10"
 # 仅 winpos 诊断 bin 使用
 windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# 屏幕录制权限预检 / 请求（CGPreflightScreenCaptureAccess 等）
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "libc", "CGWindow"] }
 
 [profile.release]
 opt-level = "s"

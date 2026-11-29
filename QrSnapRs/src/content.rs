@@ -8,6 +8,8 @@ pub enum Kind {
     Email,
     Phone,
     Text,
+    /// macOS 屏幕录制权限引导卡片（不是二维码识别结果）
+    Permission,
 }
 
 impl Kind {
@@ -19,6 +21,7 @@ impl Kind {
             Kind::Email => "邮箱",
             Kind::Phone => "电话",
             Kind::Text => "文本",
+            Kind::Permission => "需要屏幕录制权限",
         }
     }
 
@@ -30,6 +33,7 @@ impl Kind {
             Kind::Email => "@",
             Kind::Phone => "T",
             Kind::Text => "T",
+            Kind::Permission => "!",
         }
     }
 
@@ -41,6 +45,7 @@ impl Kind {
             Kind::Email => (240, 145, 46),
             Kind::Phone => (56, 158, 13),
             Kind::Text => (107, 114, 128),
+            Kind::Permission => (240, 145, 46),
         }
     }
 }
@@ -58,6 +63,26 @@ pub fn error_content() -> Content {
         kind: Kind::Text,
         lines: vec!["未能识别出二维码".to_string(), "请调整框选范围后重试".to_string()],
         url: None,
+    }
+}
+
+/// macOS 屏幕录制权限引导卡片：点「打开设置」直达系统设置。
+pub fn permission_content() -> Content {
+    let mut lines = vec![
+        "未获得屏幕录制权限，无法截取屏幕。".to_string(),
+        "1. 点「打开设置」→ 隐私与安全性 → 屏幕录制。".to_string(),
+        "2. 勾选 QrSnap；若从终端/IDE 启动，请勾选该终端/IDE。".to_string(),
+    ];
+    if let Some(hint) = crate::macos_permission::launch_hint() {
+        lines.push(hint);
+    }
+    lines.push("3. 授权后请完全退出 QrSnap 再重新打开。".to_string());
+    lines.push("4. 若列表中已授权仍失败，删除 QrSnap 条目后重新添加。".to_string());
+    Content {
+        raw: String::new(),
+        kind: Kind::Permission,
+        lines,
+        url: Some(crate::macos_permission::SETTINGS_URL.to_string()),
     }
 }
 

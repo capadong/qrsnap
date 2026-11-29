@@ -45,10 +45,13 @@ pub fn capture_desktop() -> Result<(Pixmap, i32, i32), String> {
     let mut maxy = i32::MIN;
     let mut geo = Vec::new();
     for m in &monitors {
-        let x = m.x().map_err(|e| e.to_string())?;
-        let y = m.y().map_err(|e| e.to_string())?;
-        let w = m.width().map_err(|e| e.to_string())?;
-        let h = m.height().map_err(|e| e.to_string())?;
+        // xcap 在 macOS 返回的是屏幕「点」坐标；winit 窗口与鼠标事件用物理像素。
+        // Retina 上必须乘 scale_factor，否则覆盖层只有 1/4 大小且位置错位。
+        let sf = m.scale_factor().unwrap_or(1.0).max(1.0);
+        let x = ((m.x().map_err(|e| e.to_string())? as f32) * sf).round() as i32;
+        let y = ((m.y().map_err(|e| e.to_string())? as f32) * sf).round() as i32;
+        let w = ((m.width().map_err(|e| e.to_string())? as f32) * sf).round() as u32;
+        let h = ((m.height().map_err(|e| e.to_string())? as f32) * sf).round() as u32;
         geo.push((x, y, w, h));
         minx = minx.min(x);
         miny = miny.min(y);
@@ -90,6 +93,9 @@ pub struct Overlay {
     pub hover_handle: Option<usize>,
     pub btn_rect: Option<IRect>,
     pub last_click: Option<(Instant, (i32, i32))>,
+    /// 是否曾真正获得过焦点。macOS 后台启动时 focus_window() 不一定生效，
+    /// 收到 Focused(false) 不能立即取消，否则刚创建就被关掉。
+    pub focused_once: bool,
 }
 
 impl Overlay {
@@ -105,6 +111,7 @@ impl Overlay {
             hover_handle: None,
             btn_rect: None,
             last_click: None,
+            focused_once: false,
         }
     }
 
@@ -119,7 +126,9 @@ impl Overlay {
             .with_title("QrSnap Capture");
         let window = el.create_window(attrs).map_err(|e| e.to_string())?;
         window.set_window_level(WindowLevel::AlwaysOnTop);
+        window.set_visible(true);
         window.focus_window();
+        window.request_redraw();
         Ok(Overlay {
             window: Some(window),
             base,
@@ -130,6 +139,7 @@ impl Overlay {
             hover_handle: None,
             btn_rect: None,
             last_click: None,
+            focused_once: false,
         })
     }
 

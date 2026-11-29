@@ -3,7 +3,7 @@ use tiny_skia::{Color, Pixmap};
 use winit::dpi::LogicalSize;
 use winit::event_loop::ActiveEventLoop;
 use winit::window::{CursorIcon, Window};
-use crate::content::Content;
+use crate::content::{Content, Kind};
 use crate::ui::{self, Fonts, IRect};
 
 pub struct ResultWin {
@@ -17,6 +17,8 @@ pub struct ResultWin {
     pub copy_hover: bool,
     pub copied: bool,
     pub cursor: (i32, i32),
+    /// 曾真正获得过焦点；后台启动时未激活就收到 Focused(false) 不应关闭卡片。
+    pub focused_once: bool,
 }
 
 impl ResultWin {
@@ -56,19 +58,22 @@ impl ResultWin {
         let mut open_rect = None;
         let mut copy_rect = None;
         if !error {
-            let r = IRect {
-                l: ((420.0 - 20.0 - 70.0) * sf) as i32,
-                t: by as i32,
-                r: ((420.0 - 20.0) * sf) as i32,
-                b: (by + 34.0 * sf) as i32,
-            };
-            copy_rect = Some(r);
+            let copy_l = ((420.0 - 20.0 - 70.0) * sf) as i32;
+            let copy_r = ((420.0 - 20.0) * sf) as i32;
+            if content.kind != Kind::Permission {
+                copy_rect = Some(IRect {
+                    l: copy_l,
+                    t: by as i32,
+                    r: copy_r,
+                    b: (by + 34.0 * sf) as i32,
+                });
+            }
             if content.url.is_some() {
                 open_rect = Some(IRect {
-                    l: r.l - (80.0 * sf) as i32,
-                    t: r.t,
-                    r: r.l,
-                    b: r.b,
+                    l: copy_l - (80.0 * sf) as i32,
+                    t: by as i32,
+                    r: copy_l,
+                    b: (by + 34.0 * sf) as i32,
                 });
             }
         }
@@ -84,6 +89,7 @@ impl ResultWin {
             copy_hover: false,
             copied: false,
             cursor: (0, 0),
+            focused_once: false,
         })
     }
 
@@ -210,16 +216,21 @@ pub fn render_card(
     if !error {
         let ph = h as f32;
         let by = ph - 44.0 * s;
-        let cr = IRect {
-            l: ((420.0 - 20.0 - 70.0) * s) as i32,
-            t: by as i32,
-            r: ((420.0 - 20.0) * s) as i32,
-            b: (by + 34.0 * s) as i32,
-        };
-        ui::draw_button(&mut pm, fonts, cr, if copied { "已复制" } else { "复制" }, copy_hover, false);
+        let copy_l = ((420.0 - 20.0 - 70.0) * s) as i32;
+        let copy_r = ((420.0 - 20.0) * s) as i32;
+        if content.kind != Kind::Permission {
+            let cr = IRect {
+                l: copy_l,
+                t: by as i32,
+                r: copy_r,
+                b: (by + 34.0 * s) as i32,
+            };
+            ui::draw_button(&mut pm, fonts, cr, if copied { "已复制" } else { "复制" }, copy_hover, false);
+        }
         if content.url.is_some() {
-            let or_ = IRect { l: cr.l - (80.0 * s) as i32, t: cr.t, r: cr.l, b: cr.b };
-            ui::draw_button(&mut pm, fonts, or_, "打开", open_hover, true);
+            let or_ = IRect { l: copy_l - (80.0 * s) as i32, t: by as i32, r: copy_l, b: (by + 34.0 * s) as i32 };
+            let label = if content.kind == Kind::Permission { "打开设置" } else { "打开" };
+            ui::draw_button(&mut pm, fonts, or_, label, open_hover, true);
         }
     }
 

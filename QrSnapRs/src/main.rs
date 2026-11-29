@@ -1,7 +1,7 @@
 //! QrSnap — Rust 版入口：事件循环、托盘、热键、窗口编排
 #![windows_subsystem = "windows"]
 
-use qrsnap_rs::{content, mainwin, overlay, qrdecode, resultwin, tray, ui};
+use qrsnap_rs::{GITHUB_URL, content, macos_permission, mainwin, overlay, qrdecode, resultwin, tray, ui};
 
 use softbuffer::Context as SoftContext;
 use winit::application::ApplicationHandler;
@@ -17,7 +17,10 @@ use tray_icon::TrayIcon;
 /// 文件日志（调试用）
 pub fn trace(msg: &str) {
     use std::io::Write;
-    let path = "C:\\Users\\capad\\WorkBuddy\\2026-11-01-16-13-12\\QrSnapRs\\trace.log";
+    #[cfg(target_os = "windows")]
+    let path = std::path::PathBuf::from("C:\\Users\\capad\\WorkBuddy\\2026-11-01-16-13-12\\QrSnapRs\\trace.log");
+    #[cfg(not(target_os = "windows"))]
+    let path = std::env::temp_dir().join("qrsnap-trace.log");
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
         let _ = writeln!(f, "[{}] {}", std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0), msg);
@@ -80,7 +83,21 @@ impl App {
             }
             Err(e) => eprintln!("主窗口创建失败: {e}"),
         }
+        if cfg!(target_os = "macos") {
+            trace(&format!("screen recording granted at startup: {}", macos_permission::granted()));
+        }
         trace("init done");
+        trace(&format!("argv={:?} env_auto={:?}",
+            std::env::args().collect::<Vec<_>>(),
+            std::env::var("QRSNAP_DEBUG_AUTOCAPTURE")));
+        // 诊断开关：设置 QRSNAP_DEBUG_AUTOCAPTURE=1 启动时直接触发一次截屏，
+        // 用于在不依赖键盘模拟权限的环境下验证截屏/覆盖层链路。
+        if std::env::var_os("QRSNAP_DEBUG_AUTOCAPTURE").is_some()
+            || std::env::args().any(|a| a == "--debug-autocapture")
+        {
+            trace("auto capture requested by env");
+            self.start_capture(el);
+        }
     }
 
     fn show_main(&mut self) {
@@ -96,18 +113,38 @@ impl App {
             return;
         }
         trace("start_capture: begin");
+        // macOS：截屏接口在未获屏幕录制权限时只会返回壁纸/黑屏且不报错，
+        // 必须显式预检并给出可操作的引导（含责任进程、重启、旧授权失效等场景）。
+        if cfg!(target_os = "macos") && !macos_permission::granted() {
+            trace("screen recording permission missing; requesting");
+            let requested = macos_permission::request();
+            if requested && macos_permission::granted() {
+                trace("screen recording permission granted after request");
+            } else {
+                trace("screen recording permission still missing; show guidance");
+                self.show_result(el, content::permission_content(), false);
+                return;
+            }
+        }
         let (base, minx, miny) = match overlay::capture_desktop() {
             Ok(v) => v,
             Err(e) => {
                 trace(&format!("capture failed: {e}"));
-                eprintln!("截屏失败: {e}");
+                if cfg!(target_os = "macos") && !macos_permission::granted() {
+                    self.show_result(el, content::permission_content(), false);
+                } else {
+                    eprintln!("截屏失败: {e}");
+                }
                 return;
             }
         };
         trace(&format!("captured {}x{} at ({minx},{miny})", base.width(), base.height()));
         match overlay::Overlay::new(el, base, minx, miny) {
             Ok(o) => {
-                trace("overlay created");
+                trace(&format!("overlay created: id={:?} size={:?} pos={:?}",
+                    o.window.as_ref().map(|w| w.id()),
+                    o.window.as_ref().map(|w| w.outer_size()),
+                    o.window.as_ref().map(|w| w.outer_position().ok())));
                 self.overlay = Some(o);
             }
             Err(e) => {
@@ -118,6 +155,9 @@ impl App {
     }
 
     fn cancel_overlay(&mut self) {
+        if self.overlay.is_some() {
+            trace("cancel_overlay");
+        }
         self.overlay.take();
     }
 
@@ -154,13 +194,19 @@ impl App {
                 }
                 WindowEvent::CursorMoved { position, .. } => {
                     m.cursor = (position.x as i32, position.y as i32);
-                    let hover = m.close_hover();
+                    let hover = m.close_hover() || m.link_hover() || m.github_hover();
                     m.window.set_cursor(if hover { CursorIcon::Pointer } else { CursorIcon::Default });
                     m.window.request_redraw();
                 }
                 WindowEvent::MouseInput { state: ElementState::Pressed, button: MouseButton::Left, .. } => {
                     if m.close_hover() {
                         m.window.set_visible(false);
+                    } else if m.github_hover() {
+                        let _ = open::that(GITHUB_URL);
+                    } else if m.link_hover() {
+                        // 主窗口 → 关于页；关于页 → 返回
+                        m.about = !m.about;
+                        m.window.request_redraw();
                     } else {
                         let _ = m.window.drag_window();
                     }
@@ -214,7 +260,17 @@ impl App {
                     self.handle_overlay_action(el, action);
                 }
             }
-            WindowEvent::Focused(false) => self.cancel_overlay(),
+            WindowEvent::Focused(focused) => {
+                // 后台启动时 macOS 不一定能让窗口真正激活；只有曾获得过焦点后
+                // 再失焦才算用户切换走了，否则刚创建的覆盖层会立刻被取消。
+                if let Some(o) = self.overlay.as_mut() {
+                    if focused {
+                        o.focused_once = true;
+                    } else if o.focused_once {
+                        self.cancel_overlay();
+                    }
+                }
+            }
             WindowEvent::CloseRequested => self.cancel_overlay(),
             _ => {}
         }
@@ -251,8 +307,14 @@ impl App {
                         r.window.request_redraw();
                     }
                 }
-                WindowEvent::Focused(false) => {
-                    self.result.take();
+                WindowEvent::Focused(focused) => {
+                    if let Some(r) = self.result.as_mut() {
+                        if focused {
+                            r.focused_once = true;
+                        } else if r.focused_once {
+                            self.result.take();
+                        }
+                    }
                 }
                 WindowEvent::CloseRequested => {
                     self.result.take();
@@ -288,6 +350,13 @@ impl ApplicationHandler for App {
             match ev.id().as_ref() {
                 "capture" => self.start_capture(el),
                 "open" => self.show_main(),
+                "about" => {
+                    self.show_main();
+                    if let Some(m) = self.main.as_mut() {
+                        m.about = true;
+                        m.window.request_redraw();
+                    }
+                }
                 "quit" => el.exit(),
                 _ => {}
             }

@@ -106,6 +106,7 @@ jobs:
             <key>CFBundleVersion</key><string>1</string>
             <key>LSMinimumSystemVersion</key><string>10.13</string>
             <key>NSHighResolutionCapable</key><true/>
+            <key>NSScreenCaptureUsageDescription</key><string>QrSnap 需要读取屏幕内容，才能框选并识别二维码。</string>
           </dict>
           </plist>
           PLIST
