@@ -168,9 +168,11 @@ pub fn render_card(
         ui::fill_round(&mut pm, 6.0 * s, 10.0 * s, 408.0 * s, h as f32 - 14.0 * s, 14.0 * s,
             Color::from_rgba8(0, 0, 0, 40));
     }
-    ui::fill_round(&mut pm, m, m, w as f32 - 2.0 * m, h as f32 - 2.0 * m, 14.0 * s,
+    // macOS 窗口不透明，圆角四角会露出黑色背景，故用直角
+    let radius = if mac { 0.0 } else { 14.0 * s };
+    ui::fill_round(&mut pm, m, m, w as f32 - 2.0 * m, h as f32 - 2.0 * m, radius,
         Color::from_rgba8(255, 255, 255, 255));
-    ui::stroke_round(&mut pm, m, m, w as f32 - 2.0 * m, h as f32 - 2.0 * m, 14.0 * s, 1.0,
+    ui::stroke_round(&mut pm, m, m, w as f32 - 2.0 * m, h as f32 - 2.0 * m, radius, 1.0,
         Color::from_rgba8(214, 219, 226, 255));
 
     // 分类圆形图标

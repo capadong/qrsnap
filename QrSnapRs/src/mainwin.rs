@@ -73,9 +73,11 @@ pub fn render_main(fonts: &Fonts, close_hover: bool, s: f32, w: u32, h: u32) -> 
         ui::fill_round(&mut pm, 10.0 * s, 12.0 * s, 384.0 * s, 204.0 * s, 14.0 * s,
             Color::from_rgba8(0, 0, 0, 36));
     }
-    ui::fill_round(&mut pm, m, m, w as f32 - 2.0 * m, h as f32 - 2.0 * m, 14.0 * s,
+    // macOS 窗口不透明，圆角四角会露出黑色背景，故用直角
+    let radius = if mac { 0.0 } else { 14.0 * s };
+    ui::fill_round(&mut pm, m, m, w as f32 - 2.0 * m, h as f32 - 2.0 * m, radius,
         Color::from_rgba8(255, 255, 255, 255));
-    ui::stroke_round(&mut pm, m, m, w as f32 - 2.0 * m, h as f32 - 2.0 * m, 14.0 * s, 1.0,
+    ui::stroke_round(&mut pm, m, m, w as f32 - 2.0 * m, h as f32 - 2.0 * m, radius, 1.0,
         Color::from_rgba8(214, 219, 226, 255));
 
     // 图标块：青蓝底 + 白色二维码图案
@@ -101,7 +103,7 @@ pub fn render_main(fonts: &Fonts, close_hover: bool, s: f32, w: u32, h: u32) -> 
         // 标题与副标题
         let dark = Color::from_rgba8(31, 41, 55, 255);
         let gray = Color::from_rgba8(107, 114, 128, 255);
-        let hint = if MainWin::mac() { "按 ⌥Q 启动截屏，拖拽框选二维码区域" } else { "按 Alt+Q 启动截屏，拖拽框选二维码区域" };
+        let hint = if MainWin::mac() { "按 Option+Q 启动截屏，拖拽框选二维码区域" } else { "按 Alt+Q 启动截屏，拖拽框选二维码区域" };
         fonts.draw(&mut pm, "QrSnap", 78.0 * s + d, 24.0 * s + d, 17.0 * s, dark);
         fonts.draw(&mut pm, "二维码截屏识别工具", 78.0 * s + d, 50.0 * s + d, 11.5 * s, gray);
 
