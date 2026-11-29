@@ -38,7 +38,8 @@ impl ResultWin {
         let attrs = Window::default_attributes()
             .with_title("QrSnap 结果")
             .with_decorations(false)
-            .with_transparent(true)
+            // macOS softbuffer 不支持透明合成，关闭透明避免黑边
+            .with_transparent(!crate::mainwin::MainWin::mac())
             .with_resizable(false)
             .with_inner_size(LogicalSize::new(420.0f64, lh));
         let window = el.create_window(attrs).map_err(|e| e.to_string())?;
@@ -156,27 +157,36 @@ pub fn render_card(
     copy_hover: bool,
 ) -> Pixmap {
     let mut pm = Pixmap::new(w, h).unwrap();
+    let mac = crate::mainwin::MainWin::mac();
+    // 卡片外边距：Windows 4px（留阴影），macOS 0（铺满窗口避免黑边）
+    let m = if mac { 0.0 } else { 4.0 * s };
+    // 内容偏移：卡片原点从 (4,4) 变为 (m,m)
+    let d = m - 4.0 * s;
 
-    // 阴影 + 卡片 + 描边（浅灰边框保证白色背景下可辨窗口边缘）
-    ui::fill_round(&mut pm, 6.0 * s, 10.0 * s, 408.0 * s, h as f32 - 14.0 * s, 14.0 * s,
-        Color::from_rgba8(0, 0, 0, 40));
-    ui::fill_round(&mut pm, 4.0 * s, 4.0 * s, 408.0 * s, h as f32 - 8.0 * s, 14.0 * s,
+    // 阴影（仅 Windows）+ 卡片 + 描边
+    if !mac {
+        ui::fill_round(&mut pm, 6.0 * s, 10.0 * s, 408.0 * s, h as f32 - 14.0 * s, 14.0 * s,
+            Color::from_rgba8(0, 0, 0, 40));
+    }
+    ui::fill_round(&mut pm, m, m, w as f32 - 2.0 * m, h as f32 - 2.0 * m, 14.0 * s,
         Color::from_rgba8(255, 255, 255, 255));
-    ui::stroke_round(&mut pm, 4.0 * s, 4.0 * s, 408.0 * s, h as f32 - 8.0 * s, 14.0 * s, 1.0,
+    ui::stroke_round(&mut pm, m, m, w as f32 - 2.0 * m, h as f32 - 2.0 * m, 14.0 * s, 1.0,
         Color::from_rgba8(214, 219, 226, 255));
 
     // 分类圆形图标
     let (r0, g0, b0) = if error { (229, 72, 77) } else { content.kind.color() };
-    ui::fill_circle(&mut pm, 38.0 * s, 36.0 * s, 18.0 * s,
+    let icx = 38.0 * s + d;
+    let icy = 36.0 * s + d;
+    ui::fill_circle(&mut pm, icx, icy, 18.0 * s,
         Color::from_rgba8(r0, g0, b0, 255));
     let letter = if error { "!" } else { content.kind.letter() };
     let lpx = (15.0 * s).max(15.0);
-    fonts.draw_centered(&mut pm, letter, 38.0 * s,
-        36.0 * s - fonts.height(lpx) / 2.0, lpx, Color::WHITE);
+    fonts.draw_centered(&mut pm, letter, icx,
+        icy - fonts.height(lpx) / 2.0, lpx, Color::WHITE);
 
     // 标题
     let title = if error { "识别失败" } else { content.kind.title() };
-    fonts.draw(&mut pm, title, 66.0 * s, 24.0 * s, 13.5 * s, Color::from_rgba8(107, 114, 128, 255));
+    fonts.draw(&mut pm, title, 66.0 * s + d, 24.0 * s + d, 13.5 * s, Color::from_rgba8(107, 114, 128, 255));
 
     // 内容行
     let body = if error {
@@ -185,9 +195,9 @@ pub fn render_card(
         Color::from_rgba8(31, 41, 55, 255)
     };
     let fpx = 14.0 * s;
-    let mut y = 64.0 * s;
+    let mut y = 64.0 * s + d;
     for line in lines {
-        fonts.draw(&mut pm, line, 20.0 * s, y, fpx, body);
+        fonts.draw(&mut pm, line, 20.0 * s + d, y, fpx, body);
         y += 22.0 * s;
         if y > h as f32 {
             break;

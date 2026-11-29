@@ -121,3 +121,32 @@ jobs:
         with:
           files: QrSnapRs/QrSnap-*-macos-universal.dmg
           generate_release_notes: true
+
+  # .NET/Avalonia 版 macOS（framework-dependent，需 .NET 10 Runtime）
+  macos-dotnet:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Publish osx-arm64 (Apple Silicon)
+        run: dotnet publish QrSnap -c Release -r osx-arm64 --self-contained false -o publish-osx-arm64
+
+      - name: Publish osx-x64 (Intel)
+        run: dotnet publish QrSnap -c Release -r osx-x64 --self-contained false -o publish-osx-x64
+
+      - name: Zip outputs
+        shell: bash
+        run: |
+          cd publish-osx-arm64 && zip -qry "../QrSnap-${{ github.ref_name }}-dotnet-osx-arm64.zip" . && cd ..
+          cd publish-osx-x64 && zip -qry "../QrSnap-${{ github.ref_name }}-dotnet-osx-x64.zip" . && cd ..
+          ls -la QrSnap-*.zip
+
+      - name: Upload to Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: QrSnap-*-dotnet-osx-*.zip
+          generate_release_notes: true
