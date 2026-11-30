@@ -1,6 +1,6 @@
 # QrSnap
 
-> 一个即按即用的 Windows 桌面二维码截屏识别工具 —— 按 `Alt+Q` 唤起截屏框选，识别二维码内容并优雅地展示出来。
+> 一个即按即用的桌面二维码截屏识别工具（Windows / macOS）—— 按 `Alt+Q`（macOS 为 `Option+Q`）唤起截屏框选，识别二维码内容并优雅地展示出来。
 
 <p align="center">
   <img src="screenshots/app.png" width="620" alt="主界面">
@@ -17,12 +17,17 @@
 - **多显示器 / 高 DPI**：按物理像素工作，多屏拼接虚拟桌面完整支持
 - **极致轻量**：C++ 版单文件仅 **约 280 KB**，零运行时依赖，启动 <100 ms
 
-## 📦 两个版本
+## 📦 三个版本
 
 | 版本 | 技术栈 | 单文件体积 | 运行时依赖 | 状态 |
 |------|--------|-----------|-----------|------|
-| **QrSnapCpp**（推荐） | C++ / Win32 + GDI + GDI+ + quirc | **≈ 280 KB** | 无（静态链接 CRT） | ✅ 主版本 |
+| **QrSnapRs**（推荐） | Rust + winit + softbuffer + tiny-skia + fontdue + rqrr | **≈ 1.6 MB** | 无（静态链接 CRT） | ✅ 跨平台版本（Windows / macOS） |
+| QrSnapCpp | C++ / Win32 + GDI + GDI+ + quirc | **≈ 280 KB** | 无（静态链接 CRT） | ✅ Windows 轻量版 |
 | QrSnap | C# / .NET 10 + Avalonia 11 | 29 MB（framework-dependent）<br>~100 MB（self-contained） | 需 .NET 10 运行时 | ✅ 功能对照版 |
+
+> Rust 版是唯一同时支持 Windows 和 macOS 的实现：GitHub Releases 提供 Windows 单文件 exe、macOS 通用 DMG（Intel / Apple Silicon），以及三个版本的 .NET 包。macOS 首次运行需授予「屏幕录制」权限，未签名应用请在「系统设置 → 隐私与安全性」中放行。
+
+Rust 版按 `Alt+Q` 唤起截屏（macOS 为 `Option+Q`），其余操作与 C++ 版一致。
 
 ## 🚀 快速开始
 
@@ -42,7 +47,7 @@
 
 | 操作 | 说明 |
 |------|------|
-| `Alt+Q` | 全局唤起截屏框选 |
+| `Alt+Q`（macOS：`Option+Q`） | 全局唤起截屏框选 |
 | 拖拽 | 新建选区 |
 | 选区内拖拽 | 整体移动选区 |
 | 拖拽手柄 | 调整选区大小 |
@@ -50,6 +55,17 @@
 | `Esc` / 鼠标右键 | 取消 |
 
 ## 🔨 从源码构建
+
+### Rust 版（QrSnapRs，跨平台）
+
+```bash
+cd QrSnapRs
+cargo build --release --bin QrSnap
+# 产物：target/release/QrSnap.exe（Windows）/ QrSnap（macOS）
+```
+
+> 需要 Rust 工具链（rustup）。Windows 上图标资源由 `build.rs` 链接预编译的 `assets/qrsnap.res`；如需重新生成，用 Windows SDK 的 `rc.exe /fo assets/qrsnap.res assets/qrsnap.rc`。
+> 构建 macOS 包可参考 `.github/workflows/release.yml`：工作流在 macOS runner 上构建 arm64 + x86_64 通用二进制，打包 `.app` 与 `.dmg`（无 Apple 设备也可通过 GitHub Actions 完成）。
 
 ### C++ 版（QrSnapCpp）
 
@@ -82,7 +98,12 @@ dotnet publish QrSnap/QrSnap.csproj -c Release -r win-x64 --self-contained false
 
 ```
 QrSnap.sln                  # 解决方案（含 C# 版、C++ 版、测试与工具）
-├── QrSnapCpp/              # 【主版本】C++ / Win32 实现
+├── QrSnapRs/               # 【推荐·跨平台】Rust / winit 实现（Windows + macOS）
+│   ├── src/                # 主程序、覆盖层、结果窗、托盘、UI 绘制
+│   ├── assets/             # 图标（ico / png / icns 源 / rc / res）
+│   ├── .cargo/config.toml  # 静态链接 CRT（Windows 单文件免运行库）
+│   └── build.rs            # 嵌入 Windows exe 图标资源
+├── QrSnapCpp/              # 【Windows 轻量版】C++ / Win32 实现
 │   ├── src/
 │   │   ├── app.cpp         # 入口、主窗口、托盘、全局热键、流程编排
 │   │   ├── overlay.cpp     # 全屏框选覆盖层（双缓冲自绘）
